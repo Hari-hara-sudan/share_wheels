@@ -1,26 +1,66 @@
 // filepath: /c:/Exsel/carpool-app/src/screens/LoginScreen.js
 
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Dimensions, StatusBar } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Dimensions, StatusBar, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { auth } from '../services/firebase';
+import { auth, db } from '../services/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
 
 const { width, height } = Dimensions.get('window');
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { setUser, setUserType } = useAuth();
 
   const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      navigation.navigate('MainApp', { screen: 'HomeTab' });
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      
+      // Get additional user data from Firestore
+      const userDoc = await getDoc(doc(db, 'users', userCredential.user.uid));
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        // Store user data in context or AsyncStorage
+        await AsyncStorage.setItem('userData', JSON.stringify({
+          ...userCredential.user,
+          ...userData
+        }));
+      }
     } catch (error) {
-      Alert.alert('Login failed', error.message);
+      console.error('Login error:', error);
+      Alert.alert('Login Failed', error.message);
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  const renderButton = () => (
+    <TouchableOpacity
+      style={[styles.button, isLoading && styles.buttonDisabled]}
+      onPress={handleLogin}
+      disabled={isLoading}
+    >
+      <BlurView intensity={100} style={styles.buttonBlur}>
+        {isLoading ? (
+          <ActivityIndicator color="#ffffff" />
+        ) : (
+          <Text style={styles.buttonText}>Sign In</Text>
+        )}
+      </BlurView>
+    </TouchableOpacity>
+  );
 
   return (
     <View style={styles.container}>
@@ -59,14 +99,7 @@ const LoginScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleLogin}
-          >
-            <BlurView intensity={100} style={styles.buttonBlur}>
-              <Text style={styles.buttonText}>Sign In</Text>
-            </BlurView>
-          </TouchableOpacity>
+          {renderButton()}
 
           <TouchableOpacity 
             style={styles.registerContainer}
@@ -154,6 +187,9 @@ const styles = StyleSheet.create({
   registerLink: {
     color: '#ffffff',
     fontWeight: '600',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
   }
 });
 

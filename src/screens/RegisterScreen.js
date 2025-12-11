@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Dimensions, ScrollView, StatusBar } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { auth, firestore } from '../services/firebase';
+import { auth } from '../services/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { saveUserToFirestore } from '../services/firebase';
+import { Picker } from '@react-native-picker/picker';
 
 const { width, height } = Dimensions.get('window');
 
@@ -16,6 +17,7 @@ const RegisterScreen = ({ navigation }) => {
     confirmPassword: '',
     fullName: '',
     phoneNumber: '',
+    userType: 'regular',
     vehicleDetails: {
       make: '',
       model: '',
@@ -23,51 +25,11 @@ const RegisterScreen = ({ navigation }) => {
     }
   });
 
-  const handleRegister = async () => {
-    if (formData.password !== formData.confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
-      return;
-    }
-
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-      const user = userCredential.user;
-
-      // Create user document in Firestore
-      const userRef = doc(firestore, 'users', user.uid);
-      await setDoc(userRef, {
-        email: formData.email,
-        fullName: formData.fullName,
-        phoneNumber: formData.phoneNumber || '',
-        vehicleDetails: {
-          make: formData.vehicleDetails.make || '',
-          model: formData.vehicleDetails.model || '',
-          plateNumber: formData.vehicleDetails.plateNumber || ''
-        },
-        createdAt: serverTimestamp(),
-        isVerified: false
-      });
-
-      Alert.alert('Success', 'Registration successful');
-      navigation.navigate('Login');
-    } catch (error) {
-      console.error('Registration error:', error);
-      Alert.alert('Error', error.message);
-    }
-  };
-
   const renderStep = () => {
     switch(step) {
       case 1:
         return (
           <>
-            <TextInput
-              style={styles.input}
-              placeholder="Full Name"
-              placeholderTextColor="rgba(255, 255, 255, 0.5)"
-              value={formData.fullName}
-              onChangeText={(text) => setFormData(prev => ({...prev, fullName: text}))}
-            />
             <TextInput
               style={styles.input}
               placeholder="Email"
@@ -77,19 +39,6 @@ const RegisterScreen = ({ navigation }) => {
               keyboardType="email-address"
               autoCapitalize="none"
             />
-            <TextInput
-              style={styles.input}
-              placeholder="Phone Number"
-              placeholderTextColor="rgba(255, 255, 255, 0.5)"
-              value={formData.phoneNumber}
-              onChangeText={(text) => setFormData(prev => ({...prev, phoneNumber: text}))}
-              keyboardType="phone-pad"
-            />
-          </>
-        );
-      case 2:
-        return (
-          <>
             <TextInput
               style={styles.input}
               placeholder="Password"
@@ -106,6 +55,47 @@ const RegisterScreen = ({ navigation }) => {
               onChangeText={(text) => setFormData(prev => ({...prev, confirmPassword: text}))}
               secureTextEntry
             />
+          </>
+        );
+      case 2:
+        return (
+          <>
+            <TextInput
+              style={styles.input}
+              placeholder="Full Name"
+              placeholderTextColor="rgba(255, 255, 255, 0.5)"
+              value={formData.fullName}
+              onChangeText={(text) => setFormData(prev => ({...prev, fullName: text}))}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Phone Number"
+              placeholderTextColor="rgba(255, 255, 255, 0.5)"
+              value={formData.phoneNumber}
+              onChangeText={(text) => setFormData(prev => ({...prev, phoneNumber: text}))}
+              keyboardType="phone-pad"
+            />
+            
+            <Text style={styles.userTypeLabel}>Select Account Type</Text>
+            <View style={styles.userTypeContainer}>
+              <TouchableOpacity 
+                style={[styles.userTypeButton, formData.userType === 'regular' && styles.selectedType]}
+                onPress={() => setFormData(prev => ({...prev, userType: 'regular'}))}
+              >
+                <Text style={[styles.userTypeText, formData.userType === 'regular' && styles.selectedTypeText]}>
+                  Regular User
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={[styles.userTypeButton, formData.userType === 'professional' && styles.selectedType]}
+                onPress={() => setFormData(prev => ({...prev, userType: 'professional'}))}
+              >
+                <Text style={[styles.userTypeText, formData.userType === 'professional' && styles.selectedTypeText]}>
+                  Professional Driver
+                </Text>
+              </TouchableOpacity>
+            </View>
           </>
         );
       case 3:
@@ -182,43 +172,58 @@ const RegisterScreen = ({ navigation }) => {
                 </View>
                 <Text style={styles.editText}>Edit</Text>
               </TouchableOpacity>
-            </View>
-
-            <View style={styles.reviewSection}>
-              <Text style={styles.sectionTitle}>Vehicle Details</Text>
-              <TouchableOpacity 
-                style={styles.reviewItem}
-                onPress={() => setStep(3)}
-              >
-                <View>
-                  <Text style={styles.label}>Make</Text>
-                  <Text style={styles.value}>{formData.vehicleDetails.make}</Text>
-                </View>
-                <Text style={styles.editText}>Edit</Text>
-              </TouchableOpacity>
 
               <TouchableOpacity 
                 style={styles.reviewItem}
-                onPress={() => setStep(3)}
+                onPress={() => setStep(2)}
               >
                 <View>
-                  <Text style={styles.label}>Model</Text>
-                  <Text style={styles.value}>{formData.vehicleDetails.model}</Text>
-                </View>
-                <Text style={styles.editText}>Edit</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.reviewItem}
-                onPress={() => setStep(3)}
-              >
-                <View>
-                  <Text style={styles.label}>Plate Number</Text>
-                  <Text style={styles.value}>{formData.vehicleDetails.plateNumber}</Text>
+                  <Text style={styles.label}>Account Type</Text>
+                  <Text style={styles.value}>
+                    {formData.userType.charAt(0).toUpperCase() + formData.userType.slice(1)}
+                  </Text>
                 </View>
                 <Text style={styles.editText}>Edit</Text>
               </TouchableOpacity>
             </View>
+
+            {formData.userType === 'professional' && (
+              <View style={styles.reviewSection}>
+                <Text style={styles.sectionTitle}>Vehicle Details</Text>
+                <TouchableOpacity 
+                  style={styles.reviewItem}
+                  onPress={() => setStep(3)}
+                >
+                  <View>
+                    <Text style={styles.label}>Make</Text>
+                    <Text style={styles.value}>{formData.vehicleDetails.make}</Text>
+                  </View>
+                  <Text style={styles.editText}>Edit</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={styles.reviewItem}
+                  onPress={() => setStep(3)}
+                >
+                  <View>
+                    <Text style={styles.label}>Model</Text>
+                    <Text style={styles.value}>{formData.vehicleDetails.model}</Text>
+                  </View>
+                  <Text style={styles.editText}>Edit</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={styles.reviewItem}
+                  onPress={() => setStep(3)}
+                >
+                  <View>
+                    <Text style={styles.label}>Plate Number</Text>
+                    <Text style={styles.value}>{formData.vehicleDetails.plateNumber}</Text>
+                  </View>
+                  <Text style={styles.editText}>Edit</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             <TouchableOpacity
               style={styles.confirmButton}
@@ -228,6 +233,45 @@ const RegisterScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
         );
+    }
+  };
+
+  const handleNext = () => {
+    if (step < 4) {
+      // Skip vehicle details step if not professional driver
+      if (step === 2 && formData.userType !== 'professional') {
+        setStep(4);
+      } else {
+        setStep(prev => prev + 1);
+      }
+    } else {
+      handleRegister();
+    }
+  };
+
+  const handleRegister = async () => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      const user = userCredential.user;
+
+      // Save user to Firestore
+      await saveUserToFirestore(user.uid, {
+        email: formData.email,
+        fullName: formData.fullName,
+        phoneNumber: formData.phoneNumber,
+        userType: formData.userType,
+        vehicleDetails: formData.userType === 'professional' ? {
+          make: formData.vehicleDetails.make,
+          model: formData.vehicleDetails.model,
+          plateNumber: formData.vehicleDetails.plateNumber
+        } : null
+      });
+
+      Alert.alert('Success', 'Registration successful');
+      navigation.navigate('Login');
+    } catch (error) {
+      console.error('Registration error:', error);
+      Alert.alert('Error', error.message);
     }
   };
 
@@ -261,13 +305,7 @@ const RegisterScreen = ({ navigation }) => {
               
               <TouchableOpacity
                 style={[styles.button, styles.primaryButton]}
-                onPress={() => {
-                  if (step < 4) {
-                    setStep(prev => prev + 1);
-                  } else {
-                    handleRegister();
-                  }
-                }}
+                onPress={handleNext}
               >
                 <Text style={styles.buttonText}>
                   {step === 4 ? 'Register' : 'Next'}
@@ -418,10 +456,10 @@ const styles = StyleSheet.create({
   },
   editText: {
     fontSize: 14,
-    color: '#6366f1',
+    color: 'rgba(99, 102, 241, 0.2)',
   },
   confirmButton: {
-    backgroundColor: '#6366f1',
+    backgroundColor: 'rgba(99, 102, 241, 0.8)',
     padding: 16,
     borderRadius: 12,
     marginTop: 20,
@@ -431,7 +469,50 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
-  }
+  },
+  pickerContainer: {
+    height: 54,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 12,
+    marginBottom: 32,  // Increased margin to prevent overlap
+    justifyContent: 'center',
+    overflow: 'hidden'  // Prevent picker from bleeding outside container
+  },
+  picker: {
+    color: '#ffffff',
+    height: 54,
+    width: '100%'
+  },
+  userTypeLabel: {
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: 16,
+    marginBottom: 12,
+  },
+  userTypeContainer: {
+    marginBottom: 32,
+  },
+  userTypeButton: {
+    height: 54,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#6366f1',
+  },
+  selectedType: {
+    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+    borderColor: '#6366f1',
+  },
+  userTypeText: {
+    color: '#ffffff',
+    fontSize: 16,
+  },
+  selectedTypeText: {
+    color: '#6366f1',
+    fontWeight: '600',
+  },
 });
 
 export default RegisterScreen;

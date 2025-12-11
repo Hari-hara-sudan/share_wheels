@@ -1,33 +1,28 @@
 import 'react-native-gesture-handler';
 import React from 'react';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AppNavigator from './src/navigation/AppNavigator';
-
-
-const MyTheme = {
-  ...DefaultTheme,
-  dark: true,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: '#6366f1',
-    background: '#000000',
-    card: '#1a1a1a',
-    text: '#ffffff',
-    border: '#333333',
-    notification: '#ff80ab',
-    placeholder: '#666666',
-  },
-};
+import { AuthProvider } from './src/context/AuthContext';
+import { StripeProvider } from '@stripe/stripe-react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const App = () => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <NavigationContainer theme={MyTheme}>
-        <StatusBar style="auto" />
-        <AppNavigator />
-      </NavigationContainer>
+      <SafeAreaProvider>
+        <NavigationContainer>
+          <AuthProvider>
+            <StripeProvider
+              publishableKey="your_publishable_key"
+              merchantIdentifier="your_merchant_identifier"
+            >
+              <AppNavigator />
+            </StripeProvider>
+          </AuthProvider>
+        </NavigationContainer>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 };
